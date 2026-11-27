@@ -400,7 +400,7 @@ class DataControllerTest extends TestCase
 
     public function testSaveWithCustomReturnUrlRedirectsToThatUrl(): void
     {
-        $returnUrl = base64_encode('https://example.com/custom-return');
+        $returnUrl = base64_encode('http://localhost/custom-return');
         $ctrl      = $this->makeController([
             'id'        => 0,
             'title'     => 'Custom Return',
@@ -410,6 +410,111 @@ class DataControllerTest extends TestCase
         $ctrl->save();
 
         self::assertStringContainsString('custom-return', $ctrl->redirectUrl ?? '');
+    }
+
+    // -------------------------------------------------------------------------
+    // returnurl safety (open redirect)
+    // -------------------------------------------------------------------------
+
+    /** @return array<string, array{string}> */
+    public static function externalReturnUrlProvider(): array
+    {
+        return [
+            'other host'            => ['https://evil.example/'],
+            'other port'            => ['http://localhost:8080/x'],
+            'scheme-relative'       => ['//evil.example/x'],
+            'javascript'            => ['javascript:alert(1)'],
+            'empty host'            => ['https:///evil.example/x'],
+            'backslash'             => ['/\\evil.example/x'],
+        ];
+    }
+
+    /** @dataProvider externalReturnUrlProvider */
+    public function testGetSafeReturnUrlRejectsExternalUrls(string $url): void
+    {
+        $ctrl = $this->makeController(['returnurl' => base64_encode($url)]);
+
+        self::assertNull($this->callSafeReturnUrl($ctrl));
+        self::assertSame('fallback', $this->callSafeReturnUrl($ctrl, 'fallback'));
+    }
+
+    public function testGetSafeReturnUrlAcceptsInternalUrls(): void
+    {
+        foreach (['index.php?view=items', '/foo/bar?x=1', 'http://localhost/custom-return'] as $url)
+        {
+            $ctrl = $this->makeController(['returnurl' => base64_encode($url)]);
+
+            self::assertSame($url, $this->callSafeReturnUrl($ctrl, 'fallback'), $url);
+        }
+    }
+
+    public function testGetSafeReturnUrlHandlesMissingAndGarbageInput(): void
+    {
+        $ctrl = $this->makeController(['id' => 1]);
+        self::assertNull($this->callSafeReturnUrl($ctrl));
+        self::assertSame('d', $this->callSafeReturnUrl($ctrl, 'd'));
+
+        $ctrl = $this->makeController(['returnurl' => '!!!']);
+        self::assertSame('d', $this->callSafeReturnUrl($ctrl, 'd'));
+    }
+
+    /** @dataProvider externalReturnUrlProvider */
+    public function testCancelIgnoresExternalReturnUrl(string $url): void
+    {
+        $ctrl = $this->makeController(['id' => 0, 'returnurl' => base64_encode($url)]);
+        $ctrl->cancel();
+
+        self::assertStringContainsString('Items', $ctrl->redirectUrl ?? '');
+        self::assertStringNotContainsString('evil', $ctrl->redirectUrl ?? '');
+        self::assertStringNotContainsString('8080', $ctrl->redirectUrl ?? '');
+        self::assertStringNotContainsString('javascript', $ctrl->redirectUrl ?? '');
+    }
+
+    /** @dataProvider externalReturnUrlProvider */
+    public function testSaveIgnoresExternalReturnUrl(string $url): void
+    {
+        $ctrl = $this->makeController(['id' => 0, 'title' => 'X', 'returnurl' => base64_encode($url)]);
+        $ctrl->save();
+
+        self::assertStringContainsString('Items', $ctrl->redirectUrl ?? '');
+        self::assertStringNotContainsString('evil', $ctrl->redirectUrl ?? '');
+        self::assertStringNotContainsString('8080', $ctrl->redirectUrl ?? '');
+        self::assertStringNotContainsString('javascript', $ctrl->redirectUrl ?? '');
+    }
+
+    public function testApplyDoesNotEmbedExternalReturnUrlInEditUrl(): void
+    {
+        $ctrl = $this->makeController(['id' => 0, 'title' => 'X', 'returnurl' => base64_encode('https://evil.example/')]);
+        $ctrl->apply();
+
+        self::assertStringNotContainsString(base64_encode('https://evil.example/'), $ctrl->redirectUrl ?? '');
+    }
+
+    public function testEditErrorPathIgnoresExternalReturnUrl(): void
+    {
+        $ctrl = $this->makeController(['id' => 0, 'returnurl' => base64_encode('https://evil.example/')]);
+        $ctrl->edit();
+
+        self::assertStringNotContainsString('evil', $ctrl->redirectUrl ?? '');
+    }
+
+    public function testCopyAndRemoveIgnoreExternalReturnUrl(): void
+    {
+        foreach (['copy', 'remove', 'publish', 'unpublish', 'archive', 'trash'] as $task)
+        {
+            $ctrl = $this->makeController(['cid' => [], 'returnurl' => base64_encode('https://evil.example/')]);
+            $ctrl->$task();
+
+            self::assertStringNotContainsString('evil', $ctrl->redirectUrl ?? '', $task);
+        }
+    }
+
+    private function callSafeReturnUrl(ItemsController $ctrl, ?string $default = null): ?string
+    {
+        $m = new \ReflectionMethod(DataController::class, 'getSafeReturnUrl');
+        $m->setAccessible(true);
+
+        return $m->invoke($ctrl, $default);
     }
 
     // -------------------------------------------------------------------------
@@ -476,7 +581,7 @@ class DataControllerTest extends TestCase
 
     public function testCancelWithCustomReturnUrl(): void
     {
-        $returnUrl = base64_encode('https://example.com/back');
+        $returnUrl = base64_encode('http://localhost/back');
         $ctrl      = $this->makeController([
             'id'        => 0,
             'returnurl' => $returnUrl,
@@ -516,7 +621,7 @@ class DataControllerTest extends TestCase
     public function testRemoveWithCustomReturnUrl(): void
     {
         $id        = $this->insertRow('ToDelete');
-        $returnUrl = base64_encode('https://example.com/after-delete');
+        $returnUrl = base64_encode('http://localhost/after-delete');
         $ctrl      = $this->makeController([
             'cid'       => [$id],
             'returnurl' => $returnUrl,

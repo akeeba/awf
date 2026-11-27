@@ -10,6 +10,7 @@ namespace Awf\Mvc;
 use Awf\Container\Container;
 use Awf\Inflector\Inflector;
 use Awf\Text\Language;
+use Awf\Uri\Uri;
 
 /**
  * Database-aware Controller
@@ -173,10 +174,7 @@ class DataController extends Controller
 		catch (\Exception $e)
 		{
 			// Redirect on error
-			if ($customURL = $this->input->getBase64('returnurl', ''))
-			{
-				$customURL = base64_decode($customURL);
-			}
+			$customURL = $this->getSafeReturnUrl();
 
 			$router = $this->container->router;
 			$url    = !empty($customURL)
@@ -229,10 +227,7 @@ class DataController extends Controller
 		$id      = $this->input->get('id', 0, 'int');
 		$textKey = $this->container->application_name . '_LBL_' . Inflector::singularize($this->view) . '_SAVED';
 
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		// Special consideration for apply: must always return to the editing page, not the return URL.
 		$router = $this->container->router;
@@ -283,10 +278,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -325,10 +317,7 @@ class DataController extends Controller
 
 		$textKey = $this->container->application_name . '_LBL_' . Inflector::singularize($this->view) . '_SAVED';
 
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -358,10 +347,7 @@ class DataController extends Controller
 
 		$textKey = $this->container->application_name . '_LBL_' . Inflector::singularize($this->view) . '_SAVED';
 
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -395,10 +381,7 @@ class DataController extends Controller
 		$this->container->segment->remove($model->getHash() . 'savedata');
 
 		// Redirect to the display task
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -446,10 +429,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -505,10 +485,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -564,10 +541,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -623,10 +597,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -711,10 +682,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -763,10 +731,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -822,10 +787,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -882,10 +844,7 @@ class DataController extends Controller
 		}
 
 		// Redirect
-		if ($customURL = $this->input->getBase64('returnurl', ''))
-		{
-			$customURL = base64_decode($customURL);
-		}
+		$customURL = $this->getSafeReturnUrl();
 
 		$router = $this->container->router;
 		$url    = !empty($customURL)
@@ -1115,10 +1074,7 @@ class DataController extends Controller
 			// Redirect on error
 			$id = $model->getId();
 
-			if ($customURL = $this->input->getBase64('returnurl', ''))
-			{
-				$customURL = base64_decode($customURL);
-			}
+			$customURL = $this->getSafeReturnUrl();
 
 			$router = $this->container->router;
 
@@ -1330,5 +1286,35 @@ class DataController extends Controller
 	protected function onBeforeRemove()
 	{
 		return true;
+	}
+
+	/**
+	 * Returns the URL the browser asked to return to (the Base64-encoded "returnurl" input), but only if it is safe.
+	 *
+	 * The return URL is attacker-controlled: a crafted link can carry any value. It is therefore only returned when
+	 * Uri::isInternal() accepts it, i.e. it is a relative URL or points at the current site. Anything else (missing,
+	 * invalid Base64, another host, another port, scheme-relative, javascript: etc.) yields the default instead.
+	 *
+	 * @param   string|null  $default  What to return when there is no usable return URL.
+	 *
+	 * @return  string|null
+	 */
+	protected function getSafeReturnUrl(?string $default = null): ?string
+	{
+		$encoded = $this->input->getBase64('returnurl', '');
+
+		if (!is_string($encoded) || $encoded === '')
+		{
+			return $default;
+		}
+
+		$decoded = base64_decode($encoded, true);
+
+		if (!is_string($decoded) || $decoded === '' || !Uri::isInternal($decoded))
+		{
+			return $default;
+		}
+
+		return $decoded;
 	}
 }
