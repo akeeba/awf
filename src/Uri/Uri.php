@@ -726,8 +726,16 @@ class Uri
 	 *     "internal" when the site runs on https://example.com would let an
 	 *     attacker silently strip TLS off the redirect target. The scheme
 	 *     MUST match.
-	 *   - Relative URLs (no host) are always treated as internal because they
-	 *     resolve against the current request anyway.
+	 *   - Relative URLs (no host) are treated as internal because they
+	 *     resolve against the current request anyway, provided they cannot be
+	 *     reinterpreted by a browser as something else. Browsers strip tabs,
+	 *     CR and LF from anywhere in a URL, and treat a backslash as a slash
+	 *     in http(s) URLs. Therefore any control character, whitespace or
+	 *     backslash makes the URL non-internal, as does a leading "//"
+	 *     (scheme-relative URL), any scheme other than http/https, and an
+	 *     http(s) URL with an empty host (e.g. https:///evil.example/).
+	 *   - Non-string and empty input is never internal. An empty string is not
+	 *     a URL anyone should redirect to or emit; callers must handle it.
 	 *
 	 * @param   string $url The URL to check.
 	 *
@@ -735,6 +743,40 @@ class Uri
 	 */
 	public static function isInternal($url)
 	{
+		if (!is_string($url) || $url === '')
+		{
+			return false;
+		}
+
+		// Control characters, whitespace (\x00-\x20, \x7F) and backslashes are never legitimate in a URL we'd trust, and
+		// browsers normalise them in ways parse_url() does not (strip tab/CR/LF; treat "\" as "/").
+		if (preg_match('/[\x00-\x20\x7F\\\\]/', $url))
+		{
+			return false;
+		}
+
+		// Scheme-relative URL: //evil.example/
+		if (strpos($url, '//') === 0)
+		{
+			return false;
+		}
+
+		if (preg_match('#^([a-z][a-z0-9+.-]*):#i', $url, $matches))
+		{
+			if (!in_array(strtolower($matches[1]), ['http', 'https'], true))
+			{
+				return false;
+			}
+
+			$parts = self::parse_url($url);
+
+			// https:///evil.example/ has no host according to parse_url(), but browsers go to evil.example
+			if (empty($parts['host']))
+			{
+				return false;
+			}
+		}
+
 		$uri = self::getInstance($url);
 
 		$base = $uri->toString(array('scheme', 'host', 'port', 'path'));

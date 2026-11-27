@@ -590,6 +590,85 @@ class UriBuildingTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{0: mixed, 1: bool}>
+     */
+    public static function isInternalProvider(): array
+    {
+        return [
+            // Must stay internal (site is http://example.com)
+            'relative with query'     => ['index.php?view=x', true],
+            'absolute path'           => ['/index.php', true],
+            'query only'              => ['?view=x', true],
+            'same host absolute'      => ['http://example.com/admin', true],
+            'same host upper scheme'  => ['HTTP://example.com/admin', true],
+            'userinfo before our host' => ['http://evil.example@example.com/x', true],
+            'httpfoo relative path'   => ['httpfoo', true],
+            // Prefix and userinfo tricks
+            'host prefix'             => ['http://example.com.evil.tld/x', false],
+            'userinfo with evil host' => ['http://example.com@evil.example/x', false],
+            'userinfo colon evil'     => ['http://example.com:pw@evil.example/x', false],
+            'other host'              => ['http://evil.example/x', false],
+            'other scheme same host'  => ['https://example.com/x', false],
+            // Parser differentials
+            'empty host'              => ['https:///evil.example/x', false],
+            'empty host http'         => ['http:///evil.example/x', false],
+            'tab in scheme'           => ["http\t://evil.example/", false],
+            'newline in url'          => ["/ind\nex.php", false],
+            'CR in url'               => ["/index.php\r", false],
+            'slash backslash'         => ['/\\evil.example/x', false],
+            'double backslash'        => ['\\\\evil.example/x', false],
+            'backslash in path'       => ['/foo\\bar', false],
+            'slash tab slash'         => ["/\t/evil.example/x", false],
+            'scheme-relative'         => ['//evil.example/x', false],
+            'scheme-relative same'    => ['//example.com/x', false],
+            'tab in javascript'       => ["java\tscript:alert(1)", false],
+            'javascript'              => ['javascript:alert(1)', false],
+            'data'                    => ['data:text/html,x', false],
+            'ftp same host'           => ['ftp://example.com/x', false],
+            'leading space'           => [' /index.php', false],
+            'NUL byte'                => ["/index.php\0", false],
+            'DEL'                     => ["/index.php\x7F", false],
+            // Empty and non-string input
+            'empty string'            => ['', false],
+            'null'                    => [null, false],
+            'false'                   => [false, false],
+            'array'                   => [['/index.php'], false],
+            'int'                     => [1, false],
+        ];
+    }
+
+    #[DataProvider('isInternalProvider')]
+    public function testIsInternalRules($url, bool $expected): void
+    {
+        $restore = $this->seedServer('example.com', '/');
+
+        try {
+            self::assertSame($expected, Uri::isInternal($url));
+        } finally {
+            $restore();
+        }
+    }
+
+    public function testIsInternalUpperCaseHttpsSameHost(): void
+    {
+        $restore   = $this->seedServer('example.com', '/');
+        $origHttps = $_SERVER['HTTPS'] ?? null;
+        $_SERVER['HTTPS'] = 'on';
+
+        try {
+            self::assertTrue(Uri::isInternal('HTTPS://example.com/admin'));
+            self::assertFalse(Uri::isInternal('HTTPS:///evil.example/x'));
+        } finally {
+            if ($origHttps === null) {
+                unset($_SERVER['HTTPS']);
+            } else {
+                $_SERVER['HTTPS'] = $origHttps;
+            }
+            $restore();
+        }
+    }
+
     // -------------------------------------------------------------------------
     // parse_url() edge cases
     // -------------------------------------------------------------------------
