@@ -777,38 +777,40 @@ class Uri
 			}
 		}
 
-		$uri = self::getInstance($url);
+		$uri  = self::getInstance($url);
+		$host = $uri->getHost();
 
-		$base = $uri->toString(array('scheme', 'host', 'port', 'path'));
-		$host = $uri->toString(array('scheme', 'host', 'port'));
-
-		// We have to get current HOST only, not the path. Otherwise in WordPress we could have issues, since Akeeba Backup
-		// is installed in a nested folder that is recognized as "base" or "root" from URI. So we assume that the link
-		// is internal if they share the same scheme, host and port (see method docblock for why all three are required).
-		$site = self::getInstance();
-		$root = $site->toString(array('scheme', 'host', 'port'));
-
-		if (!empty($host))
+		// A URL without a host is relative and resolves against the current request.
+		if (empty($host))
 		{
-			if (stripos($base, $root) !== 0)
-			{
-				return false;
-			}
-
-			// Prefix-match guard: a bare stripos() prefix match accepts URLs like
-			// http://example.com.evil.tld/ when $root is http://example.com, because
-			// the host of the tested URL only needs to *start with* our host string.
-			// The byte right after $root must be a host-terminator (/, :, ?, #) or
-			// end-of-string for the URL to actually belong to our site.
-			$after = $base[strlen($root)] ?? '';
-
-			if ($after !== '' && strpos('/:?&=#', $after) === false)
-			{
-				return false;
-			}
+			return true;
 		}
 
-		return true;
+		// Compare the normalised origin (scheme, host, port) rather than string prefixes. Scheme and host are
+		// case-insensitive; an absent port is the scheme's default (80 for http, 443 for https), so that
+		// http://example.com and http://example.com:80 are the same origin while http://example.com:8080 is not.
+		// We deliberately do not compare the path: in WordPress Akeeba Backup lives in a nested folder.
+		return self::getOrigin($uri) === self::getOrigin(self::getInstance());
+	}
+
+	/**
+	 * Returns the normalised origin (scheme, host, port) of a URI, for same-origin comparisons.
+	 *
+	 * @param   Uri  $uri  The URI to examine
+	 *
+	 * @return  string
+	 */
+	private static function getOrigin(Uri $uri): string
+	{
+		$scheme = strtolower((string) $uri->getScheme());
+		$port   = $uri->getPort();
+
+		if ($port === null || $port === '')
+		{
+			$port = ($scheme === 'https') ? 443 : 80;
+		}
+
+		return $scheme . '://' . strtolower((string) $uri->getHost()) . ':' . (int) $port;
 	}
 
 	/**
@@ -873,6 +875,13 @@ class Uri
 		$encodedURL = str_replace($entities, $replacements, urlencode($url));
 		// Parse the encoded URL
 		$encodedParts = parse_url($encodedURL);
+
+		// Seriously malformed URLs (e.g. https:///x, http://h:1:2) make parse_url() return false
+		if (!is_array($encodedParts))
+		{
+			return $result;
+		}
+
 		// Now, decode each value of the resulting array
 		foreach ($encodedParts as $key => $value)
 		{

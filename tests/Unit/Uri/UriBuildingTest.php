@@ -510,8 +510,10 @@ class UriBuildingTest extends TestCase
         try {
             self::assertTrue(Uri::isInternal('http://example.com/admin'));
             self::assertTrue(Uri::isInternal('http://example.com'));
-            // Same scheme+host, different (non-default) port — still our site.
-            self::assertTrue(Uri::isInternal('http://example.com:8080/x'));
+            // An explicit default port is the same origin as no port.
+            self::assertTrue(Uri::isInternal('http://example.com:80/x'));
+            // Scheme and host are case-insensitive.
+            self::assertTrue(Uri::isInternal('HTTP://EXAMPLE.com/x'));
         } finally {
             $restore();
         }
@@ -524,6 +526,10 @@ class UriBuildingTest extends TestCase
         try {
             self::assertFalse(Uri::isInternal('http://attacker.com/path'));
             self::assertFalse(Uri::isInternal('http://example.org/path'));
+            // A different port is a different origin (a different service).
+            self::assertFalse(Uri::isInternal('http://example.com:8080/x'));
+            self::assertFalse(Uri::isInternal('http://example.com:81/x'));
+            self::assertFalse(Uri::isInternal('http://example.com:443/x'));
             // HTTPS-downgrade guard: a different scheme on the same host must
             // be rejected, otherwise an attacker who controls a "return URL"
             // parameter could silently strip TLS off the user's redirect
@@ -551,6 +557,10 @@ class UriBuildingTest extends TestCase
             self::assertFalse(Uri::isInternal('http://example.com/admin'));
             // Same scheme — must still be accepted (sanity check the harness).
             self::assertTrue(Uri::isInternal('https://example.com/admin'));
+            // https on its default port is the same origin; other ports are not.
+            self::assertTrue(Uri::isInternal('https://example.com:443/admin'));
+            self::assertFalse(Uri::isInternal('https://example.com:8443/admin'));
+            self::assertFalse(Uri::isInternal('https://example.com:80/admin'));
         } finally {
             if ($origHttps === null) {
                 unset($_SERVER['HTTPS']);
@@ -585,6 +595,65 @@ class UriBuildingTest extends TestCase
         try {
             self::assertTrue(Uri::isInternal('/path/to/page'));
             self::assertTrue(Uri::isInternal('index.php?foo=bar'));
+        } finally {
+            $restore();
+        }
+    }
+
+    public function testIsInternalRejectsHostPrefixWithQueryLikeTerminators(): void
+    {
+        $restore   = $this->seedServer('example.com', '/');
+        $origHttps = $_SERVER['HTTPS'] ?? null;
+        $_SERVER['HTTPS'] = 'on';
+
+        try {
+            self::assertFalse(Uri::isInternal('https://example.com=x.evil.example/'));
+            self::assertFalse(Uri::isInternal('https://example.com&x.evil.example/'));
+            self::assertTrue(Uri::isInternal('https://example.com?x.evil.example/'));
+            self::assertFalse(Uri::isInternal('https://example.com.evil.example/'));
+            self::assertTrue(Uri::isInternal('https://example.com/x'));
+            self::assertTrue(Uri::isInternal('https://example.com?x=1'));
+        } finally {
+            if ($origHttps === null) {
+                unset($_SERVER['HTTPS']);
+            } else {
+                $_SERVER['HTTPS'] = $origHttps;
+            }
+            $restore();
+        }
+    }
+
+    public function testIsInternalDoesNotEmitWarningsOnUnparseableUrls(): void
+    {
+        $restore  = $this->seedServer('example.com', '/');
+        $warnings = [];
+        set_error_handler(static function (int $no, string $str) use (&$warnings): bool {
+            $warnings[] = $str;
+
+            return true;
+        });
+
+        try {
+            self::assertFalse(Uri::isInternal('https:///evil'));
+            self::assertFalse(Uri::isInternal('https://h:443:evil'));
+            self::assertFalse(Uri::isInternal('http://h:443:evil/x'));
+        } finally {
+            restore_error_handler();
+            $restore();
+        }
+
+        self::assertSame([], $warnings);
+    }
+
+    public function testIsInternalComparesPortsOnNonDefaultPortSite(): void
+    {
+        $restore = $this->seedServer('example.com:8080', '/');
+
+        try {
+            self::assertTrue(Uri::isInternal('http://example.com:8080/x'));
+            self::assertFalse(Uri::isInternal('http://example.com/x'));
+            self::assertFalse(Uri::isInternal('http://example.com:80/x'));
+            self::assertFalse(Uri::isInternal('http://example.com:9090/x'));
         } finally {
             $restore();
         }
