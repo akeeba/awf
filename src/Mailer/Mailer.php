@@ -87,6 +87,78 @@ class Mailer extends PHPMailer implements ContainerAwareInterface
 	}
 
 	/**
+	 * Send the message using PHP's mail() function
+	 *
+	 * When php.ini's sendmail_path contains a "-f" address, PHPMailer 7 does not pass the envelope sender to mail() at
+	 * all, so the address in sendmail_path wins. PHPMailer 6 passed it after that one, which made it take precedence.
+	 * Only that case is handled here; everything else is left to PHPMailer.
+	 *
+	 * PHPMailer's own wrapper around mail() is private, which is why its sending logic is repeated here.
+	 *
+	 * @param   string  $header  The message headers
+	 * @param   string  $body    The message body
+	 *
+	 * @return  bool
+	 *
+	 * @throws  \PHPMailer\PHPMailer\Exception
+	 */
+	protected function mailSend($header, $body)
+	{
+		$sender = $this->Sender ?: (string) ini_get('sendmail_from');
+
+		if (
+			version_compare(static::VERSION, '7.0.0', '<')
+			|| !$this->UseSendmailOptions
+			|| strpos((string) ini_get('sendmail_path'), ' -f') === false
+			|| !static::validateAddress($sender)
+			|| !static::isShellSafe($sender)
+		)
+		{
+			return parent::mailSend($header, $body);
+		}
+
+		$this->Sender = $sender;
+
+		$header  = static::stripTrailingWSP($header) . static::$LE . static::$LE;
+		$subject = $this->encodeHeader($this->secureHeader($this->Subject));
+		$params  = '-f' . $sender;
+
+		if ($this->SingleTo && count($this->to) > 1)
+		{
+			$batches = array_map(function (array $to) {
+				return [$this->addrFormat($to), [$to]];
+			}, $this->to);
+		}
+		else
+		{
+			// Long recipient lists are folded, like the To header is
+			$to      = trim(substr($this->addrAppend('To', $this->to), strlen('To:')));
+			$batches = [[$to ?: 'undisclosed-recipients:;', $this->to]];
+		}
+
+		$oldFrom = ini_get('sendmail_from');
+		ini_set('sendmail_from', $sender);
+
+		$result = false;
+
+		foreach ($batches as [$to, $recipients])
+		{
+			$result = @mail($to, $subject, $body, $header, $params);
+
+			$this->doCallback($result, $recipients, $this->cc, $this->bcc, $this->Subject, $body, $this->From, []);
+		}
+
+		ini_set('sendmail_from', (string) $oldFrom);
+
+		if (!$result)
+		{
+			throw new \PHPMailer\PHPMailer\Exception($this->lang('instantiate'), self::STOP_CRITICAL);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Send the mail
 	 *
 	 * @return  bool  True if successful
