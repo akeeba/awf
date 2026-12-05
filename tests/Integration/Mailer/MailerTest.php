@@ -591,10 +591,10 @@ final class MailerTest extends AbstractIntegrationTestCase
             'reply@example.com', 'Reply Name'
         );
 
-        // getReplyToAddresses() is keyed by lowercase address; each value is [address, name].
+        // Each value is [address, name]. PHPMailer 6 keys the list by lowercase address, PHPMailer 7 does not.
         $this->assertSame(
-            ['reply@example.com' => ['reply@example.com', 'Reply Name']],
-            $mailer->getReplyToAddresses()
+            [['reply@example.com', 'Reply Name']],
+            array_values($mailer->getReplyToAddresses())
         );
     }
 
@@ -617,10 +617,10 @@ final class MailerTest extends AbstractIntegrationTestCase
 
         $this->assertSame(
             [
-                'reply1@example.com' => ['reply1@example.com', 'Reply One'],
-                'reply2@example.com' => ['reply2@example.com', 'Reply Two'],
+                ['reply1@example.com', 'Reply One'],
+                ['reply2@example.com', 'Reply Two'],
             ],
-            $mailer->getReplyToAddresses()
+            array_values($mailer->getReplyToAddresses())
         );
     }
 

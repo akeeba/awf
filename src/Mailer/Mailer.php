@@ -66,6 +66,27 @@ class Mailer extends PHPMailer implements ContainerAwareInterface
 	}
 
 	/**
+	 * Send messages using the sendmail binary
+	 *
+	 * PHPMailer 7 moves a "-f" address found in php.ini's sendmail_path into the envelope sender, replacing the one
+	 * already set from the configured "From" address. The configured address takes precedence, as it did with
+	 * PHPMailer 6.
+	 *
+	 * @return  void
+	 */
+	public function isSendmail()
+	{
+		$sender = $this->Sender;
+
+		parent::isSendmail();
+
+		if (!empty($sender))
+		{
+			$this->Sender = $sender;
+		}
+	}
+
+	/**
 	 * Send the mail
 	 *
 	 * @return  bool  True if successful
