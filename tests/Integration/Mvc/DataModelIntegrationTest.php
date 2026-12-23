@@ -553,6 +553,31 @@ final class DataModelIntegrationTest extends AbstractIntegrationTestCase
         self::assertCount(3, $items);
     }
 
+    public function testRangeFiltersUseAZeroBound(): void
+    {
+        $this->insertUser('Disabled', 0);
+        $this->insertUser('Enabled', 1);
+        $this->insertUser('Special', 2);
+        $this->insertArticle(0, 'Orphan');
+        $this->insertArticle(100, 'Out of range');
+
+        $users = $this->makeModel(\IntDm\Model\User::class);
+        $users->where('enabled', '()', [0, 1]);
+        self::assertCount(2, $users->get(true));
+
+        $articles = $this->makeModel(\IntDm\Model\Article::class);
+        $articles->where('user_id', '()', ['0', '10']);
+        self::assertSame(['Orphan'], array_column($articles->getItemsArray(), 'title'));
+
+        $articles = $this->makeModel(\IntDm\Model\Article::class);
+        $articles->where('user_id', ')(', [0, 10]);
+        self::assertSame(['Out of range'], array_column($articles->getItemsArray(), 'title'));
+
+        $articles = $this->makeModel(\IntDm\Model\Article::class);
+        $articles->where('user_id', '*=', [0, 5]);
+        self::assertSame(['Orphan'], array_column($articles->getItemsArray(), 'title'));
+    }
+
     public function testAutoIncrementIdIncreasesMonotonically(): void
     {
         $u1 = $this->makeModel(\IntDm\Model\User::class);

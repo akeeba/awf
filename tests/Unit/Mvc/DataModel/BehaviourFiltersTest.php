@@ -366,6 +366,40 @@ class BehaviourFiltersTest extends TestCase
         self::assertSame('Mid', $item->title);
     }
 
+    /**
+     * A zero bound limits the results like any other bound.
+     */
+    public function testFiltersBetweenZeroBound(): void
+    {
+        $this->insertItem('Negative', 1, -5);
+        $this->insertItem('Zero',     1, 0);
+        $this->insertItem('Low',      1, 5);
+        $this->insertItem('High',     1, 15);
+
+        $model = $this->makeModel();
+        $model->where('ordering', '()', ['from' => '0', 'to' => '10']);
+        self::assertSame(['Zero', 'Low'], array_column($model->getItemsArray(), 'title'));
+
+        $model = $this->makeModel();
+        $model->where('ordering', ')(', ['from' => 0, 'to' => 10]);
+        self::assertSame(['Negative', 'High'], array_column($model->getItemsArray(), 'title'));
+    }
+
+    /**
+     * A range field of a form which has not been filled in does not filter by zero.
+     */
+    public function testFiltersBetweenBlankBoundsDoNotFilter(): void
+    {
+        $this->insertItem('Active',   1, 0);
+        $this->insertItem('Inactive', 0, 5);
+
+        $model = $this->makeModel();
+        $model->addBehaviour('filters');
+        $model->setState('ordering', ['method' => 'between', 'from' => '', 'to' => '']);
+
+        self::assertCount(2, $model->getItemsArray());
+    }
+
     // =========================================================================
     // Behaviour\Filters — blacklist
     // =========================================================================

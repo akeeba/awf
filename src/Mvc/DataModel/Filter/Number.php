@@ -37,10 +37,10 @@ class Number extends AbstractFilter
 	 */
 	public function between($from, $to, $include = true)
 	{
-		$from = (float) $from;
-		$to   = (float) $to;
+		$from = $this->getBound($from);
+		$to   = $this->getBound($to);
 
-		if ($this->isEmpty($from) || $this->isEmpty($to))
+		if (is_null($from) || is_null($to))
 		{
 			return '';
 		}
@@ -75,10 +75,10 @@ class Number extends AbstractFilter
 	 */
 	public function outside($from, $to, $include = false)
 	{
-		$from = (float) $from;
-		$to   = (float) $to;
+		$from = $this->getBound($from);
+		$to   = $this->getBound($to);
 
-		if ($this->isEmpty($from) || $this->isEmpty($to))
+		if (is_null($from) || is_null($to))
 		{
 			return '';
 		}
@@ -111,7 +111,7 @@ class Number extends AbstractFilter
 	 */
 	public function interval($value, $interval, $include = true)
 	{
-		if ($this->isEmpty($value))
+		if ($this->isBlank($value))
 		{
 			return '';
 		}
@@ -153,7 +153,10 @@ class Number extends AbstractFilter
 	 */
 	public function range($from, $to, $include = true)
 	{
-		if ($this->isEmpty($from) && $this->isEmpty($to))
+		$hasFrom = !$this->isBlank($from);
+		$hasTo   = !$this->isBlank($to);
+
+		if (!$hasFrom && !$hasTo)
 		{
 			return '';
 		}
@@ -167,14 +170,11 @@ class Number extends AbstractFilter
 
 		$sql = [];
 
-		// Note: truthiness is deliberately tested on the *original* $from / $to, not on a
-		// float-cast copy — casting first would make a bound of 0 falsy and silently drop
-		// it, changing which bounds get emitted. The cast only happens for concatenation.
-		if ($from)
+		if ($hasFrom)
 		{
 			$sql[] = '(' . $this->getFieldName() . ' >' . $extra . ' ' . $this->sanitiseValue((float) $from) . ')';
 		}
-		if ($to)
+		if ($hasTo)
 		{
 			$sql[] = '(' . $this->getFieldName() . ' <' . $extra . ' ' . $this->sanitiseValue((float) $to) . ')';
 		}
@@ -195,7 +195,7 @@ class Number extends AbstractFilter
 	 */
 	public function modulo($value, $interval, $include = true)
 	{
-		if ($this->isEmpty($value) || $this->isEmpty($interval))
+		if ($this->isBlank($value) || $this->isEmpty($interval))
 		{
 			return '';
 		}
@@ -265,5 +265,43 @@ class Number extends AbstractFilter
 		}
 
 		return $value;
+	}
+
+	/**
+	 * Converts the bound of a range to a number.
+	 *
+	 * The number zero is a bound like any other (unless filterZero is off). Only values which are not a number at all, such
+	 * as the NULL or empty string of a filter field which has not been filled in, are an absent bound.
+	 *
+	 * @param   mixed  $value  The bound, before any type cast
+	 *
+	 * @return  float|null  The bound, or null if there isn't one
+	 */
+	private function getBound($value): ?float
+	{
+		$number = (float) $value;
+
+		if ($number != 0)
+		{
+			return $number;
+		}
+
+		// Everything which isn't a number becomes zero when cast to float; only an actual zero is a bound.
+		return (is_numeric($value) && !$this->isEmpty('0')) ? $number : null;
+	}
+
+	/**
+	 * Is it an empty value which is not the number zero?
+	 *
+	 * Unlike isEmpty() it doesn't treat an integer or float zero as empty. isEmpty() has to, because an integer zero in the
+	 * model state means "do not filter by this field".
+	 *
+	 * @param   mixed  $value  The value to test, before any type cast
+	 *
+	 * @return  bool
+	 */
+	private function isBlank($value): bool
+	{
+		return $this->isEmpty($value) && is_null($this->getBound($value));
 	}
 }

@@ -569,37 +569,114 @@ class FilterTest extends TestCase
         self::assertSame('((`price` >= 5) AND (`price` <= 1))', $sql);
     }
 
-    /**
-     * Pins the truthiness semantics of range(): a bound of int 0 is falsy and is
-     * therefore NOT emitted, even though it is not "empty" for isEmpty() purposes
-     * (isEmpty() only treats string "0" as non-empty; int 0 is empty via empty()).
-     * This test exists to make that decision visible per the plan's requirement,
-     * and to catch any future change that casts-then-tests truthiness (which would
-     * change nothing here since isEmpty(0) is already true — see the next test for
-     * the case that actually distinguishes cast-before vs cast-after truthiness).
-     */
-    public function testNumberRangeZeroBoundIsEmptyAndProducesNoClause(): void
-    {
-        $filter = new NumberFilter($this->db, $this->field('price', 'int'));
+    // =========================================================================
+    // Number filter — zero is a value, not a blank
+    // =========================================================================
 
-        self::assertSame('', $filter->range(0, 0, true));
+    public static function zeroProvider(): array
+    {
+        return [
+            'string'         => ['0'],
+            'decimal string' => ['0.0'],
+            'integer'        => [0],
+            'float'          => [0.0],
+        ];
     }
 
     /**
-     * A string "0.0" bound is not "empty" for isEmpty() (only the literal string "0" is
-     * special-cased), so range() proceeds — but the *truthiness* test in range() must
-     * still be evaluated on the original value, not a float-cast copy, or a bound this
-     * test doesn't cover could silently vanish. This pins that only the untouched
-     * original value's truthiness decides whether a bound is emitted.
+     * @param   mixed  $zero
      */
-    public function testNumberRangeStringZeroPointZeroBoundTruthiness(): void
+    #[DataProvider('zeroProvider')]
+    public function testNumberZeroBoundIsUsed($zero): void
     {
-        $filter = new NumberFilter($this->db, $this->field('price', 'int'));
-        // "0.0" is truthy as a PHP string (non-empty, non-"0"), so the bound IS emitted,
-        // even though it sanitises down to the numeric string "0".
-        $sql = $filter->range('0.0', null, true);
+        $filter = new NumberFilter($this->db, $this->field('n', 'int'));
 
-        self::assertSame('((`price` >= 0))', $sql);
+        self::assertSame('((`n` >= 0) AND (`n` <= 10))', $filter->between($zero, '10'));
+        self::assertSame('((`n` >= -10) AND (`n` <= 0))', $filter->between('-10', $zero));
+        self::assertSame('((`n` >= 0) AND (`n` <= 0))', $filter->between($zero, $zero));
+
+        self::assertSame('((`n` < 0) OR (`n` > 10))', $filter->outside($zero, '10'));
+        self::assertSame('((`n` < -10) OR (`n` > 0))', $filter->outside('-10', $zero));
+
+        self::assertSame('((`n` >= -5) AND (`n` <= 5))', $filter->interval($zero, 5));
+
+        self::assertSame('((`n` >= 0) AND (`n` <= 10))', $filter->range($zero, '10'));
+        self::assertSame('((`n` >= -10) AND (`n` <= 0))', $filter->range('-10', $zero));
+        self::assertSame('((`n` >= 0) AND (`n` <= 0))', $filter->range($zero, $zero));
+        self::assertSame('((`n` >= 0))', $filter->range($zero, null));
+        self::assertSame('((`n` <= 0))', $filter->range(null, $zero));
+
+        self::assertSame('(`n` >= 0 AND (`n` - 0) % 7 = 0)', $filter->modulo($zero, 7));
+    }
+
+    /**
+     * @param   mixed  $zero
+     */
+    #[DataProvider('zeroProvider')]
+    public function testNumberZeroBoundIsBlankWithFilterZeroFalse($zero): void
+    {
+        $filter = new NumberFilter($this->db, $this->field('n', 'int', ['filterZero' => false]));
+
+        self::assertSame('', $filter->between($zero, '10'));
+        self::assertSame('', $filter->outside($zero, '10'));
+    }
+
+    /**
+     * What an unset or empty filter field of a request looks like.
+     */
+    public static function blankProvider(): array
+    {
+        return [
+            'null'         => [null],
+            'empty string' => [''],
+            'empty array'  => [[]],
+        ];
+    }
+
+    /**
+     * @param   mixed  $blank
+     */
+    #[DataProvider('blankProvider')]
+    public function testNumberAndBooleanBlankBoundIsNoFilter($blank): void
+    {
+        $filters = [
+            new NumberFilter($this->db, $this->field('n', 'int')),
+            new BooleanFilter($this->db, $this->field('n', 'tinyint')),
+        ];
+
+        foreach ($filters as $filter) {
+            self::assertSame('', $filter->between($blank, $blank));
+            self::assertSame('', $filter->between($blank, '10'));
+            self::assertSame('', $filter->between('0', $blank));
+            self::assertSame('', $filter->outside($blank, $blank));
+            self::assertSame('', $filter->outside($blank, '10'));
+            self::assertSame('', $filter->outside('0', $blank));
+            self::assertSame('', $filter->interval($blank, 5));
+            self::assertSame('', $filter->range($blank, $blank));
+            self::assertSame('((`n` <= 10))', $filter->range($blank, '10'));
+            self::assertSame('((`n` >= 10))', $filter->range('10', $blank));
+            self::assertSame('', $filter->modulo($blank, 7));
+        }
+    }
+
+    /**
+     * Text which is not a number casts to zero, but nobody asked for zero.
+     */
+    public function testNumberTextBoundIsNotZero(): void
+    {
+        $filter = new NumberFilter($this->db, $this->field('n', 'int'));
+
+        self::assertSame('', $filter->between('foo', '10'));
+        self::assertSame('', $filter->outside('foo', '10'));
+    }
+
+    public function testBooleanZeroBoundIsUsed(): void
+    {
+        $filter = new BooleanFilter($this->db, $this->field('enabled', 'tinyint'));
+
+        self::assertSame('((`enabled` >= 0) AND (`enabled` <= 1))', $filter->between(0, 1));
+        self::assertSame('((`enabled` >= 0) AND (`enabled` <= 1))', $filter->range(0, 1));
+        self::assertSame('((`enabled` >= 0) AND (`enabled` <= 0))', $filter->range(0, 0));
     }
 
     #[DataProvider('hostileNumberBoundProvider')]
