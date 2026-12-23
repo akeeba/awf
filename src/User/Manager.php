@@ -119,19 +119,8 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 			{
 				// Get the ID from the session. If nobody is logged in we get 0 (create a new, not logged in user)
 				$id = $this->container->segment->get('user_id', 0);
-				// Load the current user
-				$this->loadError = null;
-				$user            = $this->getUser($id);
-				$loadError       = $this->loadError;
-				$this->loadError = null;
-
-				// Do not remember the empty user we get after an error; the next call must try again.
-				if (!is_null($loadError) && $this->hasUserStorage())
-				{
-					throw $loadError;
-				}
-
-				$this->currentUser = $user;
+				// Load the current user. If this throws, nothing is remembered; the next call must try again.
+				$this->currentUser = $this->loadUser($id);
 
 				/**
 				 * If the current user doesn't exist in the database we get null back. In this case we need to revert to a
@@ -227,6 +216,8 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 	 * @param   string  $username  The username of the user to load
 	 *
 	 * @return  UserInterface|null  A user object if it exists, null if it doesn't
+	 *
+	 * @throws  \Exception  If we cannot tell because of a database error. See getUser() for the exceptions to that.
 	 */
 	public function getUserByUsername($username)
 	{
@@ -242,6 +233,11 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 		}
 		catch (\Exception $e)
 		{
+			if ($this->hasUserStorage())
+			{
+				throw $e;
+			}
+
 			$id = null;
 		}
 
@@ -250,7 +246,7 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 			return null;
 		}
 
-		return $this->getUser($id);
+		return $this->loadUser($id);
 	}
 
 	/**
@@ -435,6 +431,30 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 		{
 			unset($this->authentications[$name]);
 		}
+	}
+
+	/**
+	 * Loads a user like getUser() does, but throws the database error if there was one, instead of returning an empty user.
+	 *
+	 * @param   integer  $id  The numeric ID of the user to load
+	 *
+	 * @return  UserInterface|null  A user object if it exists, null if it doesn't
+	 *
+	 * @throws  \Exception  If there is a database error, unless there is no place to load users from
+	 */
+	private function loadUser($id)
+	{
+		$this->loadError = null;
+		$user            = $this->getUser($id);
+		$loadError       = $this->loadError;
+		$this->loadError = null;
+
+		if (!is_null($loadError) && $this->hasUserStorage())
+		{
+			throw $loadError;
+		}
+
+		return $user;
 	}
 
 	/**

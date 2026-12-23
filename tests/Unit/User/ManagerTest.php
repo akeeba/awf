@@ -350,11 +350,13 @@ class ManagerTest extends TestCase
      * @param   bool        $connected  Is there a connection to the database server?
      * @param   array|null  $tables     The tables in the database; null: they cannot be listed either
      * @param   array       $appConfig  The application configuration
+     * @param   int|null    $userId     What looking up a user name returns; null: it fails as well
      */
     private function makeManagerWithFailingDb(
         bool $connected,
         ?array $tables,
-        array $appConfig = ['dbname' => 'test']
+        array $appConfig = ['dbname' => 'test'],
+        ?int $userId = null
     ): Manager {
         $container = $this->makeContainer(['user_id' => 5], $appConfig);
         $failingDb = $this->getMockBuilder(\Awf\Database\Driver\Sqlite::class)
@@ -375,6 +377,15 @@ class ManagerTest extends TestCase
                 }
 
                 return (object) ['id' => 5, 'username' => 'bob', 'name' => 'Bob', 'email' => '', 'password' => ''];
+            }
+        );
+        $failingDb->method('loadResult')->willReturnCallback(
+            function () use ($userId) {
+                if ($userId === null && $this->dbError !== null) {
+                    throw $this->dbError;
+                }
+
+                return $userId;
             }
         );
         $failingDb->method('connected')->willReturn($connected);
@@ -507,6 +518,51 @@ class ManagerTest extends TestCase
         self::assertInstanceOf(UserInterface::class, $result);
         self::assertSame(9, $result->getId());
         self::assertSame('dave', $result->getUsername());
+    }
+
+    #[DataProvider('genuineDatabaseErrorProvider')]
+    public function testLoginReportsTheDatabaseErrorNotWrongCredentials(bool $connected, ?array $tables): void
+    {
+        // The user name cannot be looked up
+        $manager = $this->makeManagerWithFailingDb($connected, $tables);
+
+        foreach ([fn() => $manager->loginUser('bob', 'secret'), fn() => $manager->getUserByUsername('bob')] as $call) {
+            $caught = null;
+
+            try {
+                $call();
+            } catch (\RuntimeException $e) {
+                $caught = $e;
+            }
+
+            self::assertSame($this->dbError, $caught);
+        }
+    }
+
+    public function testLoginReportsTheDatabaseErrorWhenTheUserRecordCannotBeLoaded(): void
+    {
+        // The user name can be looked up, but then the connection is lost
+        $manager = $this->makeManagerWithFailingDb(false, null, ['dbname' => 'test'], 5);
+        $caught  = null;
+
+        try {
+            $manager->loginUser('bob', 'secret');
+        } catch (\RuntimeException $e) {
+            $caught = $e;
+        }
+
+        self::assertSame($this->dbError, $caught);
+    }
+
+    #[DataProvider('noUserStorageProvider')]
+    public function testThereIsNoSuchUserWhenThereIsNoUserStorage(
+        bool $connected,
+        ?array $tables,
+        array $appConfig
+    ): void {
+        self::assertNull(
+            $this->makeManagerWithFailingDb($connected, $tables, $appConfig)->getUserByUsername('bob')
+        );
     }
 
     // =========================================================================

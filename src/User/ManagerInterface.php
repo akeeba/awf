@@ -29,6 +29,8 @@ interface ManagerInterface
 	 * @param   string  $username  The username of the user to load
 	 *
 	 * @return  UserInterface|null  A user object if it exists, null if it doesn't
+	 *
+	 * @throws  \Exception  If we cannot tell because of a database error
 	 */
 	public function getUserByUsername($username);
 
