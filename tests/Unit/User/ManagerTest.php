@@ -86,6 +86,9 @@ class SimplePrivilege extends Privilege
 #[CoversClass(Authentication::class)]
 class ManagerTest extends TestCase
 {
+    /** What loading a user from the database of makeManagerWithFailingDb() throws; null to have it work */
+    private ?\RuntimeException $dbError = null;
+
     // =========================================================================
     // Helpers
     // =========================================================================
@@ -335,6 +338,145 @@ class ManagerTest extends TestCase
         $user2 = $manager->getUser(null);
 
         self::assertSame($user1, $user2, 'Second call should return the same cached instance');
+    }
+
+    // =========================================================================
+    // getUser() — database errors
+    // =========================================================================
+
+    /**
+     * Build a Manager whose user 5 is logged in, on top of a mock database which fails to load users.
+     *
+     * @param   bool        $connected  Is there a connection to the database server?
+     * @param   array|null  $tables     The tables in the database; null: they cannot be listed either
+     * @param   array       $appConfig  The application configuration
+     */
+    private function makeManagerWithFailingDb(
+        bool $connected,
+        ?array $tables,
+        array $appConfig = ['dbname' => 'test']
+    ): Manager {
+        $container = $this->makeContainer(['user_id' => 5], $appConfig);
+        $failingDb = $this->getMockBuilder(\Awf\Database\Driver\Sqlite::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods([
+                'getQuery', 'setQuery', 'loadObject', 'loadResult', 'quote', 'quoteName', 'connected', 'getTableList',
+                'replacePrefix',
+            ])
+            ->getMock();
+        $failingDb->method('getQuery')->willReturn($this->makeMockDb()->getQuery(true));
+        $failingDb->method('quote')->willReturnArgument(0);
+        $failingDb->method('quoteName')->willReturnArgument(0);
+        $failingDb->method('setQuery')->willReturnSelf();
+        $failingDb->method('loadObject')->willReturnCallback(
+            function () {
+                if ($this->dbError !== null) {
+                    throw $this->dbError;
+                }
+
+                return (object) ['id' => 5, 'username' => 'bob', 'name' => 'Bob', 'email' => '', 'password' => ''];
+            }
+        );
+        $failingDb->method('connected')->willReturn($connected);
+        $failingDb->method('replacePrefix')->willReturnCallback(
+            static fn(string $sql): string => str_replace('#__', 'awf_', $sql)
+        );
+
+        if ($tables === null) {
+            $failingDb->method('getTableList')->willThrowException(new \RuntimeException('Cannot list tables'));
+        } else {
+            $failingDb->method('getTableList')->willReturn($tables);
+        }
+
+        $this->dbError   = new \RuntimeException('Could not connect to MySQL.', 500);
+        $container['db'] = $failingDb;
+
+        return new Manager($container);
+    }
+
+    public static function genuineDatabaseErrorProvider(): array
+    {
+        return [
+            'server unreachable'          => [false, null],
+            'connected, no tables listed' => [true, null],
+            'broken users table'          => [true, ['awf_other', 'awf_users']],
+            'different case of table'     => [true, ['AWF_Users']],
+        ];
+    }
+
+    #[DataProvider('genuineDatabaseErrorProvider')]
+    public function testCurrentUserIsNotAGuestWhenTheDatabaseFails(bool $connected, ?array $tables): void
+    {
+        $manager = $this->makeManagerWithFailingDb($connected, $tables);
+
+        // Twice: the failure must not be remembered as "nobody is logged in".
+        for ($i = 0; $i < 2; $i++) {
+            $caught = null;
+
+            try {
+                $manager->getUser();
+            } catch (\RuntimeException $e) {
+                $caught = $e;
+            }
+
+            self::assertSame($this->dbError, $caught);
+        }
+
+        // The database is back.
+        $this->dbError = null;
+
+        self::assertSame(5, $manager->getUser()->getId());
+    }
+
+    public static function noUserStorageProvider(): array
+    {
+        return [
+            'no database configured, unreachable' => [false, null, []],
+            'no database configured, connected'   => [true, null, ['dbname' => '']],
+            'empty database'                      => [true, [], ['dbname' => 'test']],
+            'users table not created yet'         => [true, ['awf_other', 'xyz_users'], ['dbname' => 'test']],
+        ];
+    }
+
+    #[DataProvider('noUserStorageProvider')]
+    public function testCurrentUserIsAGuestWhenThereIsNoUserStorage(
+        bool $connected,
+        ?array $tables,
+        array $appConfig
+    ): void {
+        $user = $this->makeManagerWithFailingDb($connected, $tables, $appConfig)->getUser();
+
+        self::assertInstanceOf(UserInterface::class, $user);
+        self::assertNull($user->getId());
+    }
+
+    public function testCurrentUserIsAGuestWhenTheUserNoLongerExists(): void
+    {
+        $manager = $this->makeManager(
+            userRow: null, segmentData: ['user_id' => 5], appConfigOverrides: ['dbname' => 'test']
+        );
+
+        self::assertNull($manager->getUser()->getId());
+    }
+
+    public function testGuestDoesNotNeedTheDatabase(): void
+    {
+        $container       = $this->makeContainer([], ['dbname' => 'test']);
+        $container['db'] = static function (): void {
+            throw new \LogicException('The database was used');
+        };
+
+        self::assertNull((new Manager($container))->getUser()->getId());
+    }
+
+    /**
+     * Only the current user is special. Loading a user by ID returns an empty user on error, like it always has.
+     */
+    public function testExplicitIdStillReturnsEmptyUserWhenTheDatabaseFails(): void
+    {
+        $manager = $this->makeManagerWithFailingDb(false, null);
+
+        self::assertNull($manager->getUser(7)->getId());
     }
 
     // =========================================================================

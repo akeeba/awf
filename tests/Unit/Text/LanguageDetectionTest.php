@@ -8,6 +8,7 @@ use Awf\Application\Configuration;
 use Awf\Container\Container;
 use Awf\Session\Manager as SessionManager;
 use Awf\Text\Language;
+use Awf\User\ManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -445,6 +446,27 @@ class LanguageDetectionTest extends TestCase
         $lang = $this->makeLanguage('en-GB', $dir);
 
         self::assertSame('el-GR', $lang->detectLanguage($dir));
+    }
+
+    /**
+     * The user manager throws when the database fails. Displaying that error needs a language.
+     */
+    public function testDetectLanguageDoesWithoutTheUserWhenTheyCannotBeLoaded(): void
+    {
+        $_SERVER['HTTP_ACCEPT_LANGUAGE'] = 'el-GR,el;q=0.9,en;q=0.8';
+
+        $dir     = $this->makeLangDir(['en-GB.ini', 'el-GR.ini']);
+        $session = $this->createMock(SessionManager::class);
+        $session->method('isStarted')->willReturn(true);
+        $userManager = $this->createMock(ManagerInterface::class);
+        $userManager->expects(self::once())->method('getUser')
+            ->willThrowException(new \RuntimeException('Could not connect to MySQL.'));
+
+        $container                = $this->makeContainer('en-GB', $dir);
+        $container['session']     = $session;
+        $container['userManager'] = $userManager;
+
+        self::assertSame('el-GR', (new Language($container))->detectLanguage($dir));
     }
 
     /**

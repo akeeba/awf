@@ -297,7 +297,14 @@ class Language implements ContainerAwareInterface
 		// If there is a session started and a logged-in user, their language setting is our primary preference.
 		if ($this->getContainer()->session->isStarted())
 		{
-			$user = $user ?? $this->getContainer()->userManager->getUser();
+			try
+			{
+				$user = $user ?? $this->getContainer()->userManager->getUser();
+			}
+			catch (\Exception $e)
+			{
+				// The user cannot be loaded, e.g. the database is down. We still need a language, if only to display that error.
+			}
 		}
 
 		if ($user instanceof UserInterface)

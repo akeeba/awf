@@ -64,6 +64,13 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 	protected $authentications = array();
 
 	/**
+	 * The database error getUser() caught while loading a user record, null if there was none
+	 *
+	 * @var  \Exception|null
+	 */
+	private $loadError = null;
+
+	/**
 	 * Public constructor. Creates a new User Manager. Do not call this directly. It's best to call getInstance()
 	 * instead.
 	 *
@@ -92,9 +99,15 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 	 * Get user by numeric ID. Skip the ID (or use null) to get the currently logged in user. Use the ID=0 to get a new,
 	 * empty user instance.
 	 *
+	 * If somebody is logged in but the database fails, asking for the current user throws the database error; they must not be
+	 * mistaken for a guest. You still get a guest when the user no longer exists, or when there is nowhere to load users
+	 * from: the application configuration has no database name (`dbname`), or the users table has not been created yet.
+	 *
 	 * @param   integer  $id  The numeric ID of the user to load
 	 *
 	 * @return  UserInterface|null  A user object if it exists, null if it doesn't
+	 *
+	 * @throws  \Exception  If the record of the logged in user cannot be loaded because of a database error
 	 */
 	public function getUser($id = null)
 	{
@@ -107,7 +120,18 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 				// Get the ID from the session. If nobody is logged in we get 0 (create a new, not logged in user)
 				$id = $this->container->segment->get('user_id', 0);
 				// Load the current user
-				$this->currentUser = $this->getUser($id);
+				$this->loadError = null;
+				$user            = $this->getUser($id);
+				$loadError       = $this->loadError;
+				$this->loadError = null;
+
+				// Do not remember the empty user we get after an error; the next call must try again.
+				if (!is_null($loadError) && $this->hasUserStorage())
+				{
+					throw $loadError;
+				}
+
+				$this->currentUser = $user;
 
 				/**
 				 * If the current user doesn't exist in the database we get null back. In this case we need to revert to a
@@ -176,7 +200,8 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 				}
 				catch (\Exception $e)
 				{
-					$data = new \stdClass();
+					$this->loadError = $e;
+					$data            = new \stdClass();
 				}
 
 				if (!is_object($data))
@@ -409,6 +434,40 @@ class Manager implements ManagerInterface, ContainerAwareInterface
 		if (isset($this->authentications[$name]))
 		{
 			unset($this->authentications[$name]);
+		}
+	}
+
+	/**
+	 * Is there a place to load users from?
+	 *
+	 * There is none before the application is set up: no database is configured yet, or it does not have a users table yet. If
+	 * we can't tell, e.g. because the database server is unreachable, we assume that there is.
+	 *
+	 * @return  bool
+	 */
+	private function hasUserStorage(): bool
+	{
+		if (empty($this->container->appConfig->get('dbname')))
+		{
+			return false;
+		}
+
+		try
+		{
+			$db = $this->container->db;
+
+			if (!$db->connected())
+			{
+				return true;
+			}
+
+			$tables = array_map('strtolower', $db->getTableList());
+
+			return in_array(strtolower($db->replacePrefix($this->user_table)), $tables, true);
+		}
+		catch (\Exception $e)
+		{
+			return true;
 		}
 	}
 }
