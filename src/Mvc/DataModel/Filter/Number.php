@@ -117,8 +117,8 @@ class Number extends AbstractFilter
 		}
 
 		// Convert them to float, just to be sure
-		$value    = (float) $value;
-		$interval = (float) $interval;
+		$value    = $this->toFloat($value);
+		$interval = $this->toFloat($interval);
 
 		$from = $value - $interval;
 		$to   = $value + $interval;
@@ -172,11 +172,11 @@ class Number extends AbstractFilter
 
 		if ($hasFrom)
 		{
-			$sql[] = '(' . $this->getFieldName() . ' >' . $extra . ' ' . $this->sanitiseValue((float) $from) . ')';
+			$sql[] = '(' . $this->getFieldName() . ' >' . $extra . ' ' . $this->sanitiseValue($this->toFloat($from)) . ')';
 		}
 		if ($hasTo)
 		{
-			$sql[] = '(' . $this->getFieldName() . ' <' . $extra . ' ' . $this->sanitiseValue((float) $to) . ')';
+			$sql[] = '(' . $this->getFieldName() . ' <' . $extra . ' ' . $this->sanitiseValue($this->toFloat($to)) . ')';
 		}
 
 		return '(' . implode(' AND ', $sql) . ')';
@@ -207,8 +207,8 @@ class Number extends AbstractFilter
 			$extra = '=';
 		}
 
-		$value    = $this->sanitiseValue((float) $value);
-		$interval = $this->sanitiseValue((float) $interval);
+		$value    = $this->sanitiseValue($this->toFloat($value));
+		$interval = $this->sanitiseValue($this->toFloat($interval));
 
 		$sql = '(' . $this->getFieldName() . ' >' . $extra . ' ' . $value . ' AND ';
 
@@ -268,6 +268,18 @@ class Number extends AbstractFilter
 	}
 
 	/**
+	 * Converts a value to float. A plain cast stops at a decimal comma: '1,5' would become 1.
+	 *
+	 * @param   mixed  $value
+	 *
+	 * @return  float
+	 */
+	private function toFloat($value): float
+	{
+		return (float) (is_string($value) ? $this->sanitiseValue($value) : $value);
+	}
+
+	/**
 	 * Converts the bound of a range to a number.
 	 *
 	 * The number zero is a bound like any other (unless filterZero is off). Only values which are not a number at all, such
@@ -279,7 +291,7 @@ class Number extends AbstractFilter
 	 */
 	private function getBound($value): ?float
 	{
-		$number = (float) $value;
+		$number = $this->toFloat($value);
 
 		if ($number != 0)
 		{
@@ -287,7 +299,7 @@ class Number extends AbstractFilter
 		}
 
 		// Everything which isn't a number becomes zero when cast to float; only an actual zero is a bound.
-		return (is_numeric($value) && !$this->isEmpty('0')) ? $number : null;
+		return (is_numeric($this->sanitiseValue($value)) && !$this->isEmpty('0')) ? $number : null;
 	}
 
 	/**

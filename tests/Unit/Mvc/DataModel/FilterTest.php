@@ -609,6 +609,22 @@ class FilterTest extends TestCase
         self::assertSame('(`n` >= 0 AND (`n` - 0) % 7 = 0)', $filter->modulo($zero, 7));
     }
 
+    public function testNumberDecimalCommaIsNotCutOff(): void
+    {
+        $filter = new NumberFilter($this->db, $this->field('n', 'float'));
+
+        self::assertSame('((`n` >= 1.5) AND (`n` <= 2.5))', $filter->between('1,5', '2,5'));
+        self::assertSame('((`n` >= 0.5) AND (`n` <= 2))', $filter->between('0,5', '2'));
+        self::assertSame('((`n` >= 0) AND (`n` <= 2))', $filter->between('0,0', '2'));
+        self::assertSame('((`n` < 1.5) OR (`n` > 2.5))', $filter->outside('1,5', '2,5'));
+        self::assertSame('((`n` >= 1.25) AND (`n` <= 1.75))', $filter->interval('1,5', '0,25'));
+        self::assertSame('((`n` >= -1.5) AND (`n` <= 2.5))', $filter->range('-1,5', '2,5'));
+        self::assertSame('(`n` >= 1.5 AND (`n` - 1.5) % 0.5 = 0)', $filter->modulo('1,5', '0,5'));
+
+        // Not a number
+        self::assertSame('', $filter->between(',', '2'));
+    }
+
     /**
      * @param   mixed  $zero
      */
