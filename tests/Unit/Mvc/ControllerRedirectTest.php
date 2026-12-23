@@ -664,6 +664,75 @@ class ControllerRedirectTest extends TestCase
         $ctrl->checkCsrf();
     }
 
+    /**
+     * PHP makes an integer array key of an all-digit variable name, so an all-digit token arrives as an integer.
+     *
+     * @return array<string,array{array<int|string,mixed>,bool}>
+     */
+    public static function allDigitTokenProvider(): array
+    {
+        return [
+            'current token as the value of token'  => [['token' => '1234567890'], true],
+            'previous token as the value of token' => [['token' => '9876543210'], true],
+            'named after the current token'        => [['1234567890' => '1'], true],
+            'named after the previous token'       => [['9876543210' => '1'], true],
+            'named after the current token, 0'     => [['1234567890' => '0'], false],
+            'named after the previous token, 0'    => [['9876543210' => '0'], false],
+            'named after the previous token, 2'    => [['9876543210' => '2'], false],
+            'named after the previous token, list' => [['9876543210' => ['1']], false],
+            'no token'                             => [[], false],
+            'empty token'                          => [['token' => ''], false],
+            'token is "0"'                         => [['token' => '0'], false],
+            'token is an integer'                  => [['token' => 1234567890], false],
+            'named 0'                              => [['0' => '1'], false],
+            'named 1'                              => [['1' => '1'], false],
+            'list of ones'                         => [['1', '1', '1'], false],
+            'named after another number'           => [['1234567891' => '1'], false],
+            'named after a longer number'          => [['12345678900' => '1'], false],
+            'named after the start of the token'   => [['123456789' => '1'], false],
+            'numerically equal, leading zero'      => [['01234567890' => '1'], false],
+            'numerically equal, float'             => [['1234567890.0' => '1'], false],
+            'numerically equal, scientific'        => [['token' => '1.23456789e9'], false],
+            'numerically equal, leading space'     => [['token' => ' 1234567890'], false],
+            'negative'                             => [['-9876543210' => '1'], false],
+        ];
+    }
+
+    #[DataProvider('allDigitTokenProvider')]
+    public function testCsrfProtectionWithAllDigitTokens(array $input, bool $accepted): void
+    {
+        $ctrl = $this->makeRotatingTokenCsrfController($input, '1234567890', '9876543210');
+
+        if (!$accepted)
+        {
+            $this->expectException(Exception::class);
+            $this->expectExceptionMessage('Invalid security token');
+        }
+
+        $ctrl->checkCsrf();
+
+        self::assertTrue($accepted);
+    }
+
+    /**
+     * A token which is not all digits must not match a number PHP would consider equal to it in a loose comparison.
+     */
+    #[DataProvider('integerNamesProvider')]
+    public function testCsrfProtectionRejectsIntegerNamesWithAnotherToken(int $name): void
+    {
+        $ctrl = $this->makeRotatingTokenCsrfController([$name => '1'], '0e12345678', '1234abcdef');
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage('Invalid security token');
+
+        $ctrl->checkCsrf();
+    }
+
+    public static function integerNamesProvider(): array
+    {
+        return [[0], [1], [1234], [-1]];
+    }
+
     public function testCsrfProtectionSkipsArrayValuedFieldsWithoutWarning(): void
     {
         $ctrl = $this->makeCsrfController(['cid' => [1, 2, 3]], 'test-token-abc');

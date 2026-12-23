@@ -385,6 +385,25 @@ class RuleTest extends TestCase
         self::assertSame('yes', $result['extra']);
     }
 
+    public function testParseKeepsAllDigitVariableNames(): void
+    {
+        $rule = $this->makeRule([
+            'path'     => 'item/:id',
+            'pushVars' => ['view' => 'item', '1234567890' => 'pushed'],
+        ]);
+
+        self::assertSame(
+            ['view' => 'item', 1234567890 => 'pushed', 'id' => '5'],
+            $rule->parse('item/5')
+        );
+
+        // The query string has precedence, whatever the name of the variable looks like
+        self::assertSame(
+            ['view' => 'item', 1234567890 => '1', 'id' => '5', 987654321 => '2'],
+            $rule->parse('item/5?1234567890=1&987654321=2')
+        );
+    }
+
     // =========================================================================
     // parse() — callable override
     // =========================================================================

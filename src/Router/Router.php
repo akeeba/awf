@@ -190,7 +190,8 @@ class Router implements ContainerAwareInterface
 			// Merge the query string parameters of the rebase and routed URIs
 			$vars_routed = $uri->getQuery(true);
 			$vars_rebase = $rebaseURI->getQuery(true);
-			$rebaseURI->setQuery(array_merge($vars_rebase, $vars_routed));
+			// Not array_merge(): it renumbers integer keys, i.e. the names of variables which are all digits
+			$rebaseURI->setQuery(array_replace($vars_rebase, $vars_routed));
 
 			// We'll return the rebased URI
 			$uri = $rebaseURI;
@@ -293,7 +294,8 @@ class Router implements ContainerAwareInterface
 
 		// Mix route and URI vars
 		$uriVars = $uri->getQuery(true);
-		$routeVars = array_merge($routeVars, $uriVars);
+		// Not array_merge(): it renumbers integer keys, i.e. the names of variables which are all digits
+		$routeVars = array_replace($routeVars, $uriVars);
 
 		// Eliminate $removeVars
 		if (is_array($removeVars) && !empty($removeVars))

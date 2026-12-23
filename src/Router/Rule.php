@@ -186,14 +186,14 @@ class Rule
 				return null;
 			}
 
-			// Mix in the push variables
-			$params = array_merge($this->pushVars, $params);
+			// Mix in the push variables. Not array_merge(): it renumbers variables whose name is all digits.
+			$params = array_replace($this->pushVars, $params);
 
 			// Return the URL parameters
 			$ret = $params;
 		}
 
-		return array_merge($ret, $extraParams);
+		return array_replace($ret, $extraParams);
 	}
 
 	/**

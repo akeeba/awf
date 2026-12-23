@@ -812,7 +812,10 @@ class Controller implements ContainerAwareInterface, LanguageAwareInterface
 			{
 				foreach ($this->input->getData() as $name => $value)
 				{
-					if (!is_string($name) || $name === '' || $name === 'token' || !is_scalar($value))
+					// PHP makes an integer key of a name which is all digits
+					$name = (string) $name;
+
+					if ($name === '' || $name === 'token' || !is_scalar($value))
 					{
 						continue;
 					}

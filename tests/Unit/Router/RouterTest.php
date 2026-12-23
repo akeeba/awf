@@ -255,6 +255,30 @@ class RouterTest extends TestCase
         self::assertStringContainsString('extra=yes', $result);
     }
 
+    /**
+     * PHP makes an integer array key of an all-digit name, e.g. an anti-CSRF token sent as the name of a variable. The
+     * name must survive all the same.
+     */
+    public function testRouteWithRebaseKeepsAllDigitVariableNames(): void
+    {
+        $router = $this->makeRouter('http://example.com/admin.php?page=foo');
+
+        self::assertSame(
+            'http://example.com/admin.php?page=foo&view=main&1234567890=1',
+            $router->route('index.php?view=main&1234567890=1')
+        );
+    }
+
+    public function testRouteWithRebasePrefersTheRoutedVariableOverTheBaseUrls(): void
+    {
+        $router = $this->makeRouter('http://example.com/admin.php?page=foo&view=base&7=base');
+
+        self::assertSame(
+            'http://example.com/admin.php?page=foo&view=main&7=routed',
+            $router->route('index.php?view=main&7=routed')
+        );
+    }
+
     // =========================================================================
     // route() — rule callable
     // =========================================================================
@@ -380,6 +404,24 @@ class RouterTest extends TestCase
         $router->parse('http://example.com/totally/different?view=fallback', false);
 
         self::assertSame('fallback', $container->input->get('view', null, 'raw'));
+    }
+
+    public function testParseKeepsAllDigitVariableNames(): void
+    {
+        $container = $this->makeContainer();
+        $router    = new Router($container);
+
+        $router->addRuleFromDefinition([
+            'path'     => 'products/:id',
+            'pushVars' => ['view' => 'products'],
+        ]);
+
+        $router->parse('http://example.com/products/123?1234567890=1', false);
+
+        self::assertSame('123',      $container->input->get('id',         null, 'raw'));
+        self::assertSame('products', $container->input->get('view',       null, 'raw'));
+        self::assertSame('1',        $container->input->get('1234567890', null, 'raw'));
+        self::assertNull($container->input->get('0', null, 'raw'));
     }
 
     public function testParseWithPushVarsMixedWithQueryStringVars(): void
