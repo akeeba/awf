@@ -133,11 +133,12 @@ class Mysqli extends Driver
 		{
 			if (is_object($this->connection))
 			{
-				$this->connection->close();
+				// PHP 7.4 raises a warning instead of throwing, see below
+				@$this->connection->close();
 			}
 			else
 			{
-				mysqli_close($this->connection);
+				@mysqli_close($this->connection);
 			}
 		}
 		catch (\Throwable $e)
@@ -289,11 +290,12 @@ class Mysqli extends Driver
 		{
 			if (is_object($this->connection))
 			{
-				$this->connection->close();
+				// PHP 7.4 raises a warning instead of throwing, see below
+				@$this->connection->close();
 			}
 			else
 			{
-				mysqli_close($this->connection);
+				@mysqli_close($this->connection);
 			}
 		}
 		catch (\Throwable $e)

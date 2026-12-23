@@ -49,4 +49,59 @@ class MysqliDriverLifecycleTest extends TestCase
 
         self::assertSame([], $warnings);
     }
+
+    /**
+     * The connection may be shared with e.g. a CMS, which may have closed it already. PHP 8 throws an Error in this case, PHP
+     * 7.4 raises a warning.
+     */
+    public function testClosingAnAlreadyClosedConnectionIsSilent(): void
+    {
+        if (!Mysqli::isSupported()) {
+            self::markTestSkipped('The mysqli extension is not available');
+        }
+
+        $makeDriver = static fn(): Mysqli => new Mysqli([
+            'driver'     => 'mysqli',
+            'connection' => new class extends \mysqli {
+                public function __construct()
+                {
+                }
+
+                #[\ReturnTypeWillChange]
+                public function close()
+                {
+                    trigger_error("mysqli::close(): Couldn't fetch mysqli", E_USER_WARNING);
+
+                    return false;
+                }
+            },
+        ]);
+
+        $warnings = [];
+        // PHPUnit lowers it while a test runs. It tells the handler if the warning was silenced.
+        $errorReporting = error_reporting(E_ALL);
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            if (error_reporting() & $severity) {
+                $warnings[] = $message;
+            }
+
+            return true;
+        });
+
+        try {
+            $db = $makeDriver();
+            self::assertInstanceOf(\mysqli::class, $db->getConnection());
+            $db->disconnect();
+            self::assertNull($db->getConnection());
+
+            // The destructor
+            $db = $makeDriver();
+            unset($db);
+        } finally {
+            restore_error_handler();
+            error_reporting($errorReporting);
+        }
+
+        self::assertSame([], $warnings);
+    }
 }
