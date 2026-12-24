@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Awf\Tests\Unit\Mvc\Engine;
 
 // Load the View stub so we can build real View instances.
-require_once __DIR__ . '/../Fixtures/ViewStubs.php';
+require_once __DIR__ . '/../fixtures/ViewStubs.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;

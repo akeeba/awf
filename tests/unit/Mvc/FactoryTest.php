@@ -7,7 +7,7 @@ namespace Awf\Tests\Unit\Mvc;
 // Load stub MVC classes that live under the fake \FactoryTestApp\… namespace.
 // The file uses bracketed namespace syntax (required when mixing namespaces),
 // which cannot be combined with an unbracketed declaration in the same file.
-require_once __DIR__ . '/Fixtures/FactoryStubs.php';
+require_once __DIR__ . '/fixtures/FactoryStubs.php';
 
 use Awf\Container\Container;
 use Awf\Input\Input;
@@ -23,7 +23,7 @@ use RuntimeException;
 /**
  * Tests for Awf\Mvc\Factory — class-name resolution and object construction.
  *
- * Stub app namespaces are defined in tests/Unit/Mvc/Fixtures/FactoryStubs.php:
+ * Stub app namespaces are defined in tests/unit/Mvc/fixtures/FactoryStubs.php:
  *   \FactoryTestApp\…   — full set of controllers, models, and views
  *   \FactoryTestApp2\…  — only a plural controller (Widgets); models/views absent
  */

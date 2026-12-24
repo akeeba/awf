@@ -7,3 +7,6 @@
 
 ### Unit-test generation work queue
 /pending_work
+
+### Test run records. To commit them add !/tests/integration/reports/*.json below.
+/tests/integration/reports/*

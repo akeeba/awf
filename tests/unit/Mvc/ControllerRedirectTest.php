@@ -7,8 +7,8 @@ namespace Awf\Tests\Unit\Mvc;
 // Stub MVC classes live under the fake \CtrlRedirectApp\… namespace.
 // The file uses bracketed namespace syntax (required when mixing namespaces),
 // which cannot be combined with an unbracketed declaration in the same file.
-require_once __DIR__ . '/Fixtures/ControllerRedirectStubs.php';
-require_once __DIR__ . '/Fixtures/WordPressNonceStub.php';
+require_once __DIR__ . '/fixtures/ControllerRedirectStubs.php';
+require_once __DIR__ . '/fixtures/WordPressNonceStub.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;

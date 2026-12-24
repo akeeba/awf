@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Awf\Tests\Unit\Mvc;
 
 // Load stub MVC classes that live under the fake \VtfTestApp\… namespace.
-require_once __DIR__ . '/Fixtures/ViewStubs.php';
+require_once __DIR__ . '/fixtures/ViewStubs.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;
@@ -52,7 +52,7 @@ class ViewTemplateFinderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->fixtureBase = __DIR__ . '/_data/vtf';
+        $this->fixtureBase = __DIR__ . '/data/vtf';
 
         $this->serverBackup = [
             'HTTP_HOST'   => $_SERVER['HTTP_HOST']   ?? null,

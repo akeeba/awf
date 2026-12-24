@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Awf\Tests\Unit\Mvc;
 
-require_once __DIR__ . '/Fixtures/DataControllerStubs.php';
+require_once __DIR__ . '/fixtures/DataControllerStubs.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;

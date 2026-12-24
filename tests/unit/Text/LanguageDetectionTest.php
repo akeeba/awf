@@ -61,18 +61,18 @@ class LanguageDetectionTest extends TestCase
         $session = $this->createMock(SessionManager::class);
         $session->method('isStarted')->willReturn(false);
 
-        $languagePath ??= __DIR__ . '/_data';
+        $languagePath ??= __DIR__ . '/data';
 
         $container = new Container([
             'application_name'     => 'TestApp',
             'applicationNamespace' => '\\TestApp',
             'session_segment_name' => 'testapp_seg',
-            'basePath'             => __DIR__ . '/_data',
+            'basePath'             => __DIR__ . '/data',
             'languagePath'         => $languagePath,
             'temporaryPath'        => sys_get_temp_dir(),
-            'templatePath'         => __DIR__ . '/_data',
-            'sqlPath'              => __DIR__ . '/_data',
-            'filesystemBase'       => __DIR__ . '/_data',
+            'templatePath'         => __DIR__ . '/data',
+            'sqlPath'              => __DIR__ . '/data',
+            'filesystemBase'       => __DIR__ . '/data',
             'session'              => $session,
         ]);
 

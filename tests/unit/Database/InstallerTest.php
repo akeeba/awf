@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  */
 class InstallerTest extends TestCase
 {
-    private const DATA_DIR = __DIR__ . '/_data/installer';
+    private const DATA_DIR = __DIR__ . '/data/installer';
 
     private ?Sqlite     $db        = null;
     private ?Container  $container = null;

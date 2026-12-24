@@ -27,7 +27,7 @@ class TextTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dataDir  = __DIR__ . '/_data';
+        $this->dataDir  = __DIR__ . '/data';
         $this->container = $this->makeContainer();
 
         // Inject the container so Text knows where to find the language service.

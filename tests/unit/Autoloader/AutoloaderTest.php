@@ -16,10 +16,10 @@ use PHPUnit\Framework\TestCase;
  * loadClass/register behaviour.  The instance is always unregistered in
  * tearDown so the real autoloader stack is not polluted.
  *
- * Fixture structure (relative to Fixtures/):
+ * Fixture structure (relative to fixtures/):
  *   AcmeBase/Foo/Sample.php   – Acme\Foo\Sample  (prefix Acme\ → AcmeBase/)
  *   OtherBase/Bar/Widget.php  – Other\Bar\Widget (prefix Other\ → OtherBase/)
- *   FallbackNs/Thing.php      – FallbackNs\Thing (fallback root → Fixtures/)
+ *   FallbackNs/Thing.php      – FallbackNs\Thing (fallback root → fixtures/)
  */
 #[IgnoreDeprecations]
 class AutoloaderTest extends TestCase
@@ -32,7 +32,7 @@ class AutoloaderTest extends TestCase
     protected function setUp(): void
     {
         $this->autoloader  = new Autoloader();
-        $this->fixtureBase = __DIR__ . '/Fixtures';
+        $this->fixtureBase = __DIR__ . '/fixtures';
     }
 
     protected function tearDown(): void

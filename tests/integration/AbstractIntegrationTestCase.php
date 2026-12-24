@@ -10,7 +10,7 @@
  * AWF Integration Test Harness
  * ==============================
  *
- * Integration tests live under tests/Integration/ and are intentionally SKIPPED
+ * Integration tests live under tests/integration/ and are intentionally SKIPPED
  * when the required environment variables are not set.  They exercise real
  * database connections and are meant to be run manually or in a dedicated CI
  * environment that provisions the required services.

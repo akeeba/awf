@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Awf\Tests\Unit\Mvc\Engine;
 
 // Load the View stub so we can build a minimal View for the engine constructor.
-require_once __DIR__ . '/../Fixtures/ViewStubs.php';
+require_once __DIR__ . '/../fixtures/ViewStubs.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;
@@ -56,7 +56,7 @@ class BladeEngineTest extends TestCase
 
         // Each test gets a fresh, isolated tmp directory.
         $this->tmpDir     = sys_get_temp_dir() . '/awf_blade_engine_test_' . uniqid('', true);
-        $this->fixtureDir = __DIR__ . '/../_data/engine';
+        $this->fixtureDir = __DIR__ . '/../data/engine';
 
         @mkdir($this->tmpDir, 0777, true);
     }

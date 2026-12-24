@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * Unit tests for Awf\Text\Language.
  *
  * The tests use a real Container wired with stub services (appConfig, session)
- * and language fixture files stored in _data/ next to this file.
+ * and language fixture files stored in data/ next to this file.
  */
 class LanguageTest extends TestCase
 {
@@ -24,7 +24,7 @@ class LanguageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dataDir = __DIR__ . '/_data';
+        $this->dataDir = __DIR__ . '/data';
     }
 
     // -------------------------------------------------------------------------

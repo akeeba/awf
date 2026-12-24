@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Awf\Tests\Unit\Mvc\DataView;
 
-require_once __DIR__ . '/Fixtures/CsvViewStubs.php';
+require_once __DIR__ . '/fixtures/CsvViewStubs.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;

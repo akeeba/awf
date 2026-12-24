@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Awf\Tests\Unit\Mvc;
 
 // Load stub MVC classes that live under the fake \ViewTestApp\… namespace.
-require_once __DIR__ . '/Fixtures/ViewStubs.php';
+require_once __DIR__ . '/fixtures/ViewStubs.php';
 
 use Awf\Application\Application;
 use Awf\Container\Container;
@@ -34,7 +34,7 @@ use RuntimeException;
  *  - setLayout / getLayout                   — plain name and colon-separated template:layout form
  *  - setTask / getTask / setDoTask / getDoTask
  *  - setStrictTpl / setStrictLayout
- *  - loadTemplate()                          — resolves real .php fixtures from the _data directory
+ *  - loadTemplate()                          — resolves real .php fixtures from the data directory
  *  - display()                               — happy path; returns true and echoes output
  */
 class ViewTest extends TestCase
@@ -60,7 +60,7 @@ class ViewTest extends TestCase
         $_SERVER['REQUEST_URI'] = '/';
         $_SERVER['SCRIPT_NAME'] = '/index.php';
 
-        $this->fixtureDir = __DIR__ . '/_data/views/Item/tmpl';
+        $this->fixtureDir = __DIR__ . '/data/views/Item/tmpl';
     }
 
     protected function tearDown(): void

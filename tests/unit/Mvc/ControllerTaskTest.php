@@ -7,7 +7,7 @@ namespace Awf\Tests\Unit\Mvc;
 // Stub MVC classes live under the fake \CtrlTaskApp\… namespace.
 // The file uses bracketed namespace syntax (required when mixing namespaces),
 // which cannot be combined with an unbracketed declaration in the same file.
-require_once __DIR__ . '/Fixtures/ControllerTaskStubs.php';
+require_once __DIR__ . '/fixtures/ControllerTaskStubs.php';
 
 use Awf\Container\Container;
 use Awf\Event\Dispatcher as EventDispatcher;
