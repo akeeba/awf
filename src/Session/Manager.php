@@ -370,21 +370,8 @@ class Manager
 	{
 		$this->cookie_params = array_merge($this->cookie_params, $params);
 
-		// On PHP 7.3+ we need to use the alternative syntax so that we can pass the `samesite` option, if it's defined.
-		if (version_compare(PHP_VERSION, '7.3.0', 'ge'))
-		{
-			@session_set_cookie_params($params);
-
-			return;
-		}
-
-		@session_set_cookie_params(
-			$this->cookie_params['lifetime'],
-			$this->cookie_params['path'],
-			$this->cookie_params['domain'],
-			$this->cookie_params['secure'],
-			$this->cookie_params['httponly']
-		);
+		// The array syntax lets us pass the `samesite` option, if it's defined.
+		@session_set_cookie_params($params);
 	}
 
 	/**

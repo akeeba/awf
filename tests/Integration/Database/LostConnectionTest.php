@@ -314,10 +314,7 @@ final class LostConnectionTest extends AbstractIntegrationTestCase
             return;
         }
 
-        // PHP 7.4 - 8.0 return false and have nothing to chain; PHP 8.1+ throws.
-        if (PHP_VERSION_ID >= 80100) {
-            self::assertInstanceOf(\mysqli_sql_exception::class, $e->getPrevious());
-        }
+        self::assertInstanceOf(\mysqli_sql_exception::class, $e->getPrevious());
     }
 
     private function buildPgsql(): Driver

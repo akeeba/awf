@@ -10,7 +10,7 @@ Before writing or editing any `.blade.php` template, read the `awf-blade` skill 
 
 ## Code Conventions
 
-- PHP 7.4+ / 8.0+ compatibility required (see `composer.json`)
+- PHP 8.1 to 8.6 compatibility required (see `composer.json`)
 - Deprecated features trigger `E_USER_DEPRECATED` errors (not exceptions)
 - The framework bundles its own copy of Pimple in `src/Pimple/` (namespaced under `Awf\Pimple`)
 

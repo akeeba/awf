@@ -282,19 +282,13 @@ class Postgresql extends Driver
 	/**
 	 * Is there an open connection handle?
 	 *
-	 * Before PHP 8.1 pg_connect() returns a resource. Since PHP 8.1 it returns a PgSql\Connection object, for which
-	 * is_resource() is always false.
+	 * pg_connect() returns a PgSql\Connection object, for which is_resource() is always false.
 	 *
 	 * @return  bool
 	 */
 	private function hasConnection(): bool
 	{
-		if (PHP_VERSION_ID >= 80100)
-		{
-			return $this->connection instanceof \PgSql\Connection;
-		}
-
-		return is_resource($this->connection);
+		return $this->connection instanceof \PgSql\Connection;
 	}
 
 	/**

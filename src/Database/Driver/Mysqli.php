@@ -133,7 +133,6 @@ class Mysqli extends Driver
 		{
 			if (is_object($this->connection))
 			{
-				// PHP 7.4 raises a warning instead of throwing, see below
 				@$this->connection->close();
 			}
 			else
@@ -290,7 +289,6 @@ class Mysqli extends Driver
 		{
 			if (is_object($this->connection))
 			{
-				// PHP 7.4 raises a warning instead of throwing, see below
 				@$this->connection->close();
 			}
 			else
@@ -760,14 +758,7 @@ class Mysqli extends Driver
 	private function serverClaimsUtf8()
 	{
 		$mariadb = stripos($this->connection->server_info, 'mariadb') !== false;
-		if (version_compare(PHP_VERSION, '8.0.0', 'lt'))
-		{
-			$client_version = mysqli_get_client_info($this->connection);
-		}
-		else
-		{
-			$client_version = mysqli_get_client_info();
-		}
+		$client_version = mysqli_get_client_info();
 		$server_version = $this->getVersion();
 
 		if (version_compare($server_version, '5.5.3', '<'))
