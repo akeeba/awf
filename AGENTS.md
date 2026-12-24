@@ -14,6 +14,15 @@ Before writing or editing any `.blade.php` template, read the `awf-blade` skill 
 - Deprecated features trigger `E_USER_DEPRECATED` errors (not exceptions)
 - The framework bundles its own copy of Pimple in `src/Pimple/` (namespaced under `Awf\Pimple`)
 
+## Tests
+
+`composer test` (or `phing test`) runs the unit tests (`tests/unit/`), then the integration tests (`tests/integration/`, and
+`tests/pgsql/` for those about PostgreSQL only) against throwaway database servers (`run-integration-tests.sh`).
+
+Every run through these (one per database image) leaves one JSON
+file per suite in `tests/integration/reports/`, which Git ignores: the commit, the versions, and each test's result. A raw
+`phpunit` call records nothing. See "Test run records" in `../buildfiles/README.md`.
+
 ## Git: commit and tag outside the sandbox
 
 Commits and tags are always signed, with a key held in 1Password. The 1Password signing agent is reached

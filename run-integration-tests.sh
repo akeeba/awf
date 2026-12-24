@@ -110,6 +110,28 @@ remote_fallback "$@"
 e2e_remote "${BASH_SOURCE[0]}" "$@"
 
 # ---------------------------------------------------------------------------
+# Test run records: which tests ran, on which commit, and their results, in tests/integration/reports. See "Test run
+# records" in ../buildfiles/README.md. On a remote host the commit is the one of the machine which launched the run.
+# ---------------------------------------------------------------------------
+RECORD_SH="$(dirname "${E2E_REMOTE_SH}")/../../testing/record.sh"
+# shellcheck source=/dev/null
+[ ! -f "${RECORD_SH}" ] || . "${RECORD_SH}"
+
+# No buildfiles, or one from before record_abort: the tests still run.
+if ! declare -F record_abort >/dev/null; then
+	echo "WARNING: this test run is NOT recorded. Update the akeeba/buildfiles checkout next to this repository." >&2
+	record_begin() { :; }
+	record_args() { :; }
+	record_plan() { :; }
+	record_suite() { RECORD_JUNIT="$(mktemp)"; }
+	record_end() { rm -f "${RECORD_JUNIT:-}"; RECORD_JUNIT=""; }
+	record_abort() { record_end; }
+fi
+
+record_begin "${REPO_ROOT}"
+record_args "$@"
+
+# ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 
@@ -204,7 +226,7 @@ cleanup_container() {
 
 # Kill the container even if the run is interrupted. INT and TERM exit, so the
 # EXIT trap runs and the loop does not carry on with the next image.
-trap cleanup_container EXIT
+trap 'record_abort; cleanup_container' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -290,7 +312,7 @@ run_suite() {
 			AWF_TEST_PG_DSN="pgsql:host=127.0.0.1;port=${INTEGRATION_PGSQL_HOST_PORT};dbname=${DB_NAME}" \
 			AWF_TEST_PG_USER=postgres \
 			AWF_TEST_PG_PASS="$DB_PASSWORD" \
-			vendor/bin/phpunit --testsuite Integration
+			vendor/bin/phpunit --testsuite Integration --log-junit "${RECORD_JUNIT}"
 
 		return
 	fi
@@ -299,11 +321,35 @@ run_suite() {
 		AWF_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=${INTEGRATION_DB_HOST_PORT};dbname=${DB_NAME}" \
 		AWF_TEST_MYSQL_USER=root \
 		AWF_TEST_MYSQL_PASS="$DB_PASSWORD" \
-		vendor/bin/phpunit --testsuite Integration
+		vendor/bin/phpunit --testsuite Integration --log-junit "${RECORD_JUNIT}"
+}
+
+# The exact versions, for the test run records: this machine's PHP, and the database server in the container.
+record_versions() {
+	local image="$1" family="$2" php version=""
+
+	php="$(php -r 'echo PHP_VERSION;' </dev/null 2>/dev/null)" || php=""
+
+	case "$family" in
+		mysql)
+			version="$(docker exec "$CONTAINER_NAME" mysql --protocol=tcp --host=127.0.0.1 --user=root "--password=${DB_PASSWORD}" -N -e 'SELECT VERSION();' </dev/null 2>/dev/null)" || version=""
+			version="MySQL ${version:-${image#*:}}"
+			;;
+		mariadb)
+			version="$(docker exec "$CONTAINER_NAME" mariadb --protocol=tcp --host=127.0.0.1 --user=root "--password=${DB_PASSWORD}" -N -e 'SELECT VERSION();' </dev/null 2>/dev/null)" || version=""
+			version="MariaDB ${version:-${image#*:}}"
+			;;
+		postgres)
+			version="$(docker exec "$CONTAINER_NAME" psql -U postgres -d "$DB_NAME" -tAc 'SHOW server_version' </dev/null 2>/dev/null)" || version=""
+			version="PostgreSQL ${version:-${image#*:}}"
+			;;
+	esac
+
+	RECORD_FACTS=("php=${php}" "database=${version}")
 }
 
 run_tests_against() {
-	local image="$1"
+	local image="$1" suite="integration" status=0
 	local family
 
 	family="$(family_of "$image")"
@@ -320,6 +366,10 @@ run_tests_against() {
 		return 1
 	fi
 
+	[ "$family" != "postgres" ] || suite="pgsql"
+	RECORD_FACTS=("database=${image}")
+	record_plan "$suite"
+
 	# Remove any leftover container of the same name.
 	cleanup_container
 
@@ -327,12 +377,18 @@ run_tests_against() {
 
 	if ! wait_for_db "$family"; then
 		echo "  FAILED: the server never became ready ($image)"
+		record_abort
 		cleanup_container
 
 		return 1
 	fi
 
-	if ! run_suite "$family"; then
+	record_versions "$image" "$family"
+	record_suite "$suite"
+	run_suite "$family" || status=$?
+	record_end "$status"
+
+	if [ "$status" -ne 0 ]; then
 		echo ""
 		echo "  FAILED: $image (test failures above)"
 		cleanup_container
